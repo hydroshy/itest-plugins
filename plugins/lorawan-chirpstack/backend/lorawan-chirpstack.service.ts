@@ -301,11 +301,14 @@ export class LoRaWanChirpStackService {
 
   async listDevices(serverId?: string, applicationId?: string): Promise<ChirpStackDevice[]> {
     const targetServer = serverId ? this.servers.get(serverId) : this.servers.values().next().value;
-    if (targetServer && targetServer.status === 'online') {
+    if (targetServer?.apiUrl && targetServer.apiToken) {
+      // ChirpStack is the source of truth. Never fall back to seeded local rows.
       const remoteDevices = await this.apiClient.listDevices(targetServer, applicationId);
-      if (remoteDevices.length > 0) {
-        remoteDevices.forEach((d) => this.localDevices.set(d.devEui, d));
-      }
+      remoteDevices.forEach((d) => this.localDevices.set(d.devEui, d));
+      let all = remoteDevices;
+      if (serverId) all = all.filter((d) => d.networkServerId === serverId);
+      if (applicationId) all = all.filter((d) => d.applicationId === applicationId);
+      return all;
     }
 
     let all = Array.from(this.localDevices.values());
